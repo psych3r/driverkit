@@ -1,5 +1,6 @@
 #include <unistd.h>
 #include <atomic>
+#include <future>
 #include <thread>
 #include <iostream>
 #include <mach/mach_error.h>
