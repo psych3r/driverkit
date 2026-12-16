@@ -176,14 +176,21 @@ int exit_sink() {
 
 #endif
 
+// Returns once the listener's run loop is running. CFRunLoopStop() has no effect on a loop
+// that hasn't started yet, so releasing right after a grab would otherwise block in join().
 void fire_listener_thread() {
-    if (!listener_thread.joinable())
-        listener_thread = std::thread{
-        [&]() {
+    if (listener_thread.joinable()) return;
+    std::promise<void> running;
+    std::future<void> is_running = running.get_future();
+    listener_thread = std::thread{
+        [running = std::move(running)]() mutable {
             listener_loop = CFRunLoopGetCurrent();
             capture_registered_devices();
+            auto* running_ptr = &running;
+            CFRunLoopPerformBlock(listener_loop, kCFRunLoopDefaultMode, ^{ running_ptr->set_value(); });
             CFRunLoopRun();
         } };
+    is_running.wait();
 }
 
 void input_callback(void* context, IOReturn result, void* sender, IOHIDValueRef value) {
